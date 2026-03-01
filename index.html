@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MIMESIS: THE VHS TAPES</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=VT323&family=Bebas+Neue&family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #020104;
+      --surface: #070310;
+      --yellow: #d1b85d;
+      --yellow-dim: rgba(209,184,93,0.15);
+      --yellow-glow: rgba(209,184,93,0.5);
+      --red: #ff1a1a;
+      --red-glow: rgba(255,26,26,0.4);
+      --static: rgba(209,184,93,0.03);
+      --muted: #3a2e1a;
+      --text: #c8b87a;
+    }
+
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Share Tech Mono', monospace;
+      min-height: 100vh;
+      overflow-x: hidden;
+      cursor: crosshair;
+    }
+
+    /* ── NOISE TEXTURE OVERLAY ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      background-size: 200px 200px;
+      pointer-events: none;
+      z-index: 999;
+      opacity: 0.6;
+    }
+
+    /* ── SCANLINES ── */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 3px,
+        rgba(0,0,0,0.12) 3px,
+        rgba(0,0,0,0.12) 4px
+      );
+      pointer-events: none;
+      z-index: 998;
+    }
+
+    /* ── VIGNETTE ── */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.85) 100%);
+      pointer-events: none;
+      z-index: 997;
+    }
+
+    /* ── GRID BG ── */
+    .grid-bg {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(209,184,93,0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(209,184,93,0.02) 1px, transparent 1px);
+      background-size: 60px 60px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── CORNER BRACKETS ── */
+    .corner { position: fixed; width: 40px; height: 40px; z-index: 50; pointer-events: none; }
+    .c-tl { top: 1.5rem; left: 1.5rem; border-top: 1px solid var(--yellow); border-left: 1px solid var(--yellow); }
+    .c-tr { top: 1.5rem; right: 1.5rem; border-top: 1px solid var(--yellow); border-right: 1px solid var(--yellow); }
+    .c-bl { bottom: 1.5rem; left: 1.5rem; border-bottom: 1px solid var(--yellow); border-left: 1px solid var(--yellow); }
+    .c-br { bottom: 1.5rem; right: 1.5rem; border-bottom: 1px solid var(--yellow); border-right: 1px solid var(--yellow); }
+
+    /* ── HUD TOP BAR ── */
+    .hud-bar {
+      position: relative;
+      z-index: 10;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      padding: 0.8rem 2rem;
+      background: rgba(2,1,4,0.95);
+      border-bottom: 1px solid rgba(209,184,93,0.15);
+      backdrop-filter: blur(10px);
+    }
+    .hud-item { display: flex; flex-direction: column; gap: 0.1rem; }
+    .hud-right { align-items: flex-end; }
+    .hud-label { font-size: 0.45rem; color: var(--muted); letter-spacing: 0.35em; text-transform: uppercase; }
+    .hud-value { font-family: 'Orbitron', monospace; font-size: 0.75rem; color: var(--yellow); font-weight: 700; }
+    .hud-center { text-align: center; }
+    .hud-logo {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.4rem;
+      color: var(--yellow);
+      letter-spacing: 0.5em;
+      text-shadow: 0 0 20px var(--yellow-glow), 0 0 40px rgba(209,184,93,0.2);
+    }
+    .hud-sub {
+      font-size: 0.4rem;
+      color: rgba(209,184,93,0.4);
+      letter-spacing: 0.4em;
+      animation: blink 2s step-end infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    /* ── REC INDICATOR ── */
+    .rec-dot {
+      display: inline-block;
+      width: 7px; height: 7px;
+      background: var(--red);
+      border-radius: 50%;
+      margin-right: 6px;
+      box-shadow: 0 0 8px var(--red-glow);
+      animation: rec-pulse 1.2s ease-in-out infinite;
+      vertical-align: middle;
+    }
+    @keyframes rec-pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.3;transform:scale(0.7)} }
+
+    /* ── HERO SECTION ── */
+    .hero {
+      position: relative;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 85vh;
+      padding: 4rem 2rem;
+      text-align: center;
+      overflow: hidden;
+    }
+
+    /* Glowing floor line */
+    .hero::before {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--yellow), transparent);
+      opacity: 0.4;
+    }
+
+    /* Background hallway effect */
+    .hallway {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 80% at 50% 110%, rgba(209,184,93,0.04) 0%, transparent 70%),
+        radial-gradient(ellipse 30% 50% at 50% 100%, rgba(209,184,93,0.08) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    /* Perspective lines */
+    .hallway::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to bottom, transparent 0%, rgba(209,184,93,0.015) 100%);
+      clip-path: polygon(35% 0%, 65% 0%, 100% 100%, 0% 100%);
+    }
+    .hallway::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to bottom, transparent 0%, rgba(209,184,93,0.03) 100%);
+      clip-path: polygon(45% 0%, 55% 0%, 80% 100%, 20% 100%);
+    }
+
+    /* ── CASSETTE TAPE ICON ── */
+    .tape-icon {
+      position: relative;
+      width: 90px; height: 55px;
+      margin-bottom: 2.5rem;
+      animation: float 4s ease-in-out infinite;
+      filter: drop-shadow(0 0 15px var(--yellow-glow));
+    }
+    @keyframes float {
+      0%,100%{transform:translateY(0) rotate(-1deg)}
+      50%{transform:translateY(-10px) rotate(1deg)}
+    }
+    .tape-icon svg { width: 100%; height: 100%; }
+
+    /* ── TITLE ── */
+    .hero-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(3.5rem, 10vw, 7rem);
+      letter-spacing: 0.25em;
+      line-height: 0.9;
+      color: var(--yellow);
+      text-shadow:
+        0 0 30px var(--yellow-glow),
+        0 0 80px rgba(209,184,93,0.15),
+        0 2px 0 rgba(0,0,0,0.8);
+      position: relative;
+      animation: glitch-main 8s infinite;
+    }
+    .hero-title .line2 {
+      display: block;
+      font-size: clamp(2rem, 6vw, 4.5rem);
+      letter-spacing: 0.45em;
+      color: rgba(209,184,93,0.7);
+      text-shadow: 0 0 20px rgba(209,184,93,0.2);
+    }
+
+    .hero-title::before {
+      content: attr(data-text);
+      position: absolute;
+      left: 0; top: 0;
+      color: var(--red);
+      text-shadow: 0 0 20px var(--red-glow);
+      animation: glitch-a 8s infinite;
+      clip-path: polygon(0 0, 100% 0, 100% 35%, 0 35%);
+      opacity: 0;
+    }
+    .hero-title::after {
+      content: attr(data-text);
+      position: absolute;
+      left: 0; top: 0;
+      color: rgba(0,200,255,0.5);
+      animation: glitch-b 8s infinite;
+      clip-path: polygon(0 65%, 100% 65%, 100% 100%, 0 100%);
+      opacity: 0;
+    }
+
+    @keyframes glitch-main {
+      0%,88%,100%{transform:translate(0)}
+      89%{transform:translate(-3px,1px)}
+      90%{transform:translate(3px,-1px)}
+      91%{transform:translate(0)}
+    }
+    @keyframes glitch-a {
+      0%,88%,100%{opacity:0;transform:translate(0)}
+      89%{opacity:0.8;transform:translate(6px,0)}
+      90%{opacity:0.8;transform:translate(-6px,0)}
+      91%{opacity:0}
+    }
+    @keyframes glitch-b {
+      0%,88%,100%{opacity:0;transform:translate(0)}
+      89.5%{opacity:0.6;transform:translate(-4px,0)}
+      90.5%{opacity:0.6;transform:translate(4px,0)}
+      91%{opacity:0}
+    }
+
+    /* ── TAGLINE ── */
+    .tagline {
+      font-family: 'VT323', monospace;
+      font-size: clamp(1rem, 3vw, 1.4rem);
+      color: rgba(209,184,93,0.5);
+      letter-spacing: 0.3em;
+      margin-top: 1.5rem;
+      margin-bottom: 3rem;
+    }
+    .tagline span { color: var(--yellow); }
+
+    /* ── WARNING BADGE ── */
+    .warning-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      border: 1px solid rgba(255,26,26,0.4);
+      background: rgba(255,26,26,0.05);
+      padding: 0.4rem 1.2rem;
+      font-size: 0.55rem;
+      color: rgba(255,80,80,0.8);
+      letter-spacing: 0.3em;
+      margin-bottom: 2.5rem;
+    }
+
+    /* ── CTA BUTTONS ── */
+    .cta-group {
+      display: flex;
+      gap: 1.2rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 3rem;
+    }
+
+    .btn-primary {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.85rem;
+      font-weight: 900;
+      letter-spacing: 0.2em;
+      color: #020104;
+      background: var(--yellow);
+      border: none;
+      padding: 1rem 2.8rem;
+      cursor: crosshair;
+      clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+      transition: all 0.25s;
+      text-decoration: none;
+      display: inline-block;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 0 25px var(--yellow-glow);
+    }
+    .btn-primary::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
+      transform: translateX(-100%);
+      transition: transform 0.4s;
+    }
+    .btn-primary:hover::before { transform: translateX(100%); }
+    .btn-primary:hover {
+      background: #fff5d6;
+      box-shadow: 0 0 40px var(--yellow-glow), 0 0 80px rgba(209,184,93,0.2);
+      transform: translateY(-2px);
+    }
+
+    .btn-secondary {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      color: var(--yellow);
+      background: transparent;
+      border: 1px solid rgba(209,184,93,0.4);
+      padding: 1rem 2rem;
+      cursor: crosshair;
+      transition: all 0.25s;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .btn-secondary:hover {
+      background: var(--yellow-dim);
+      border-color: var(--yellow);
+      box-shadow: 0 0 20px var(--yellow-glow);
+    }
+
+    /* ── STATS ROW ── */
+    .stats-row {
+      display: flex;
+      gap: 3rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .stat-item { text-align: center; }
+    .stat-num {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.8rem;
+      font-weight: 900;
+      color: var(--yellow);
+      text-shadow: 0 0 15px var(--yellow-glow);
+      display: block;
+    }
+    .stat-label { font-size: 0.45rem; color: var(--muted); letter-spacing: 0.35em; margin-top: 0.3rem; }
+    .stat-divider { width: 1px; background: rgba(209,184,93,0.15); align-self: stretch; }
+
+    /* ── SECTION DIVIDER ── */
+    .section-div {
+      position: relative;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      padding: 0 3rem;
+      margin: 1rem 0;
+    }
+    .section-div::before, .section-div::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(209,184,93,0.2), transparent);
+    }
+    .section-div-label {
+      font-size: 0.45rem;
+      color: var(--muted);
+      letter-spacing: 0.5em;
+      white-space: nowrap;
+    }
+
+    /* ── FEATURES ── */
+    .features {
+      position: relative;
+      z-index: 5;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: rgba(209,184,93,0.08);
+      margin: 0;
+      border-top: 1px solid rgba(209,184,93,0.08);
+      border-bottom: 1px solid rgba(209,184,93,0.08);
+    }
+
+    .feature-card {
+      background: var(--bg);
+      padding: 2.5rem 2rem;
+      position: relative;
+      overflow: hidden;
+      transition: background 0.3s;
+    }
+    .feature-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: var(--yellow);
+      transform: scaleX(0);
+      transition: transform 0.3s;
+      transform-origin: left;
+    }
+    .feature-card:hover::before { transform: scaleX(1); }
+    .feature-card:hover { background: rgba(209,184,93,0.02); }
+
+    .feature-num {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.5rem;
+      color: var(--muted);
+      letter-spacing: 0.3em;
+      margin-bottom: 1rem;
+    }
+    .feature-icon {
+      font-size: 2rem;
+      margin-bottom: 1rem;
+      display: block;
+      filter: sepia(1) saturate(2) hue-rotate(-10deg) brightness(0.8);
+    }
+    .feature-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.4rem;
+      color: var(--yellow);
+      letter-spacing: 0.1em;
+      margin-bottom: 0.75rem;
+    }
+    .feature-desc {
+      font-size: 0.7rem;
+      color: rgba(200,184,122,0.5);
+      line-height: 1.8;
+      letter-spacing: 0.05em;
+    }
+
+    /* ── GAME CONTAINER ── */
+    .game-section {
+      position: relative;
+      z-index: 5;
+      padding: 4rem 2rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .game-label {
+      font-size: 0.5rem;
+      letter-spacing: 0.5em;
+      color: var(--muted);
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+    }
+    .game-label::before, .game-label::after {
+      content: '';
+      width: 40px;
+      height: 1px;
+      background: rgba(209,184,93,0.2);
+    }
+
+    .game-wrapper {
+      position: relative;
+      border: 1px solid rgba(209,184,93,0.2);
+      box-shadow:
+        0 0 40px rgba(209,184,93,0.08),
+        0 0 1px var(--yellow),
+        inset 0 0 40px rgba(0,0,0,0.5);
+    }
+    .game-wrapper::before {
+      content: '';
+      position: absolute;
+      inset: -1px;
+      background: linear-gradient(45deg, var(--yellow), transparent 40%, transparent 60%, var(--yellow));
+      opacity: 0.1;
+      pointer-events: none;
+    }
+
+    /* Corner decorations on game */
+    .game-corner {
+      position: absolute;
+      width: 20px; height: 20px;
+      z-index: 5;
+    }
+    .gc-tl { top: -1px; left: -1px; border-top: 2px solid var(--yellow); border-left: 2px solid var(--yellow); }
+    .gc-tr { top: -1px; right: -1px; border-top: 2px solid var(--yellow); border-right: 2px solid var(--yellow); }
+    .gc-bl { bottom: -1px; left: -1px; border-bottom: 2px solid var(--yellow); border-left: 2px solid var(--yellow); }
+    .gc-br { bottom: -1px; right: -1px; border-bottom: 2px solid var(--yellow); border-right: 2px solid var(--yellow); }
+
+    /* ── VHS LABEL ── */
+    .vhs-label {
+      position: absolute;
+      top: -28px; left: 50%;
+      transform: translateX(-50%);
+      background: var(--yellow);
+      color: #020104;
+      font-family: 'Orbitron', monospace;
+      font-size: 0.5rem;
+      font-weight: 900;
+      letter-spacing: 0.4em;
+      padding: 0.3rem 1.5rem;
+      white-space: nowrap;
+    }
+
+    /* ── CONTROLS LEGEND ── */
+    .controls-legend {
+      display: flex;
+      gap: 2rem;
+      margin-top: 1.5rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .ctrl-item {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.55rem;
+      color: rgba(209,184,93,0.4);
+      letter-spacing: 0.15em;
+    }
+    .kbd {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.5rem;
+      color: var(--yellow);
+      border: 1px solid rgba(209,184,93,0.3);
+      padding: 0.2rem 0.5rem;
+      background: rgba(209,184,93,0.05);
+    }
+
+    /* ── FOOTER ── */
+    footer {
+      position: relative;
+      z-index: 5;
+      padding: 2rem;
+      border-top: 1px solid rgba(209,184,93,0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    .footer-left {
+      font-size: 0.45rem;
+      color: rgba(209,184,93,0.2);
+      letter-spacing: 0.3em;
+      line-height: 1.8;
+    }
+    .footer-logo {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.2rem;
+      color: rgba(209,184,93,0.15);
+      letter-spacing: 0.4em;
+    }
+
+    /* ── AMBIENT PARTICLES ── */
+    .particles { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+    .particle {
+      position: absolute;
+      border-radius: 50%;
+      animation: float-up linear infinite;
+      opacity: 0;
+    }
+    @keyframes float-up {
+      0%{transform:translateY(100vh);opacity:0}
+      10%{opacity:0.4}
+      90%{opacity:0.1}
+      100%{transform:translateY(-5vh);opacity:0}
+    }
+
+    /* ── SCROLL FADE IN ── */
+    .fade-in {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    .fade-in.visible { opacity: 1; transform: translateY(0); }
+
+    /* ═══ THE ACTUAL GAME EMBED ═══ */
+    #game-container {
+      position: relative;
+      width: 800px;
+      height: 400px;
+      overflow: hidden;
+    }
+    canvas { display: block; filter: contrast(1.2) brightness(0.9) saturate(0.8); }
+    #vhs-overlay {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: linear-gradient(rgba(18,16,16,0) 50%, rgba(0,0,0,0.1) 50%),
+                  linear-gradient(90deg, rgba(255,0,0,0.03), rgba(0,255,0,0.01), rgba(0,0,255,0.03));
+      background-size: 100% 3px, 3px 100%;
+      pointer-events: none; z-index: 10;
+    }
+    #overlay {
+      position: absolute; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.95); color: #d1b85d;
+      display: flex; flex-direction: column; justify-content: center;
+      align-items: center; text-align: center; z-index: 100;
+    }
+    #overlay h1 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2.5rem;
+      letter-spacing: 0.4em;
+      text-shadow: 0 0 30px var(--yellow-glow);
+      margin-bottom: 0.5rem;
+    }
+    #overlay p {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.7rem;
+      color: rgba(209,184,93,0.6);
+      letter-spacing: 0.3em;
+      margin-bottom: 2rem;
+      line-height: 2;
+    }
+    #overlay button {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.8rem;
+      font-weight: 900;
+      letter-spacing: 0.2em;
+      color: #020104;
+      background: #d1b85d;
+      border: none;
+      padding: 0.8rem 2.5rem;
+      cursor: crosshair;
+      clip-path: polygon(6px 0%, 100% 0%, calc(100% - 6px) 100%, 0% 100%);
+      transition: all 0.2s;
+      box-shadow: 0 0 20px var(--yellow-glow);
+    }
+    #overlay button:hover { background: #fff5d6; box-shadow: 0 0 40px var(--yellow-glow); }
+    #msg {
+      position: absolute; color: #ff0000; font-family: 'Bebas Neue', sans-serif;
+      font-size: 3.5rem; font-weight: bold; display: none;
+      text-shadow: 0 0 30px red; z-index: 50; width: 100%; text-align: center; top: 40%;
+      letter-spacing: 0.2em;
+    }
+    .game-hud-top {
+      position: absolute; top: 10px; left: 15px;
+      color: rgba(209,184,93,0.6); font-size: 12px; z-index: 20;
+      font-family: 'Share Tech Mono', monospace; letter-spacing: 0.1em;
+    }
+    .game-hud-bottom {
+      position: absolute; bottom: 10px; left: 15px;
+      color: rgba(209,184,93,0.35); font-size: 10px; z-index: 20;
+      font-family: 'Share Tech Mono', monospace; letter-spacing: 0.08em;
+      line-height: 1.6;
+    }
+    #objective { color: #d1b85d; font-weight: bold; }
+
+    /* ── VOLUME CONTROL ── */
+    .vol-control {
+      position: fixed;
+      top: 4.2rem;
+      right: 1.5rem;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.4rem;
+      background: rgba(2,1,4,0.92);
+      border: 1px solid rgba(209,184,93,0.2);
+      padding: 0.6rem 0.5rem;
+      backdrop-filter: blur(10px);
+    }
+    .vol-label {
+      font-size: 0.38rem;
+      color: var(--muted);
+      letter-spacing: 0.3em;
+    }
+    .vol-icon {
+      font-size: 0.85rem;
+      cursor: crosshair;
+      color: var(--yellow);
+      background: none;
+      border: none;
+      line-height: 1;
+      transition: all 0.2s;
+      padding: 0.2rem;
+    }
+    .vol-icon:hover { text-shadow: 0 0 10px var(--yellow-glow); transform: scale(1.15); }
+    .vol-icon.muted { color: var(--muted); filter: none; }
+    .vol-slider-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.25rem;
+    }
+    .vol-btn {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.65rem;
+      font-weight: 900;
+      color: var(--yellow);
+      background: rgba(209,184,93,0.07);
+      border: 1px solid rgba(209,184,93,0.25);
+      width: 24px; height: 22px;
+      cursor: crosshair;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.15s;
+      line-height: 1;
+    }
+    .vol-btn:hover {
+      background: rgba(209,184,93,0.18);
+      border-color: var(--yellow);
+      box-shadow: 0 0 8px var(--yellow-glow);
+    }
+    .vol-bar-track {
+      width: 4px;
+      height: 50px;
+      background: rgba(209,184,93,0.08);
+      border: 1px solid rgba(209,184,93,0.15);
+      position: relative;
+      overflow: hidden;
+    }
+    .vol-bar-fill {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      background: var(--yellow);
+      box-shadow: 0 0 6px var(--yellow-glow);
+      transition: height 0.15s ease;
+    }
+    .vol-num {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.45rem;
+      color: var(--yellow);
+      letter-spacing: 0.05em;
+    }
+      #game-container { width: 100%; min-width: 320px; }
+      canvas { width: 100% !important; height: auto !important; }
+      .features { grid-template-columns: 1fr; }
+      .stats-row { gap: 1.5rem; }
+      .stat-divider { display: none; }
+      .game-wrapper { width: 100%; max-width: 800px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="vignette"></div>
+  <div class="grid-bg"></div>
+  <div class="particles" id="particles"></div>
+
+  <!-- Corner brackets -->
+  <div class="corner c-tl"></div>
+  <div class="corner c-tr"></div>
+  <div class="corner c-bl"></div>
+  <div class="corner c-br"></div>
+
+  <!-- HUD BAR -->
+  <header class="hud-bar">
+    <div class="hud-item">
+      <span class="hud-label">STATUS</span>
+      <span class="hud-value"><span class="rec-dot"></span>RECORDING</span>
+    </div>
+    <div class="hud-center">
+      <div class="hud-logo">MIMESIS</div>
+      <div class="hud-sub">◈ VHS ARCHIVES ◈</div>
+    </div>
+    <div class="hud-item hud-right">
+      <span class="hud-label">FOUND FOOTAGE</span>
+      <span class="hud-value">TAPE_01</span>
+    </div>
+  </header>
+
+  <!-- VOLUME CONTROL -->
+  <div class="vol-control" id="volControl">
+    <span class="vol-label">VOL</span>
+    <button class="vol-icon" id="volMuteBtn" onclick="toggleMute()" title="Mute/Unmute">🔊</button>
+    <div class="vol-slider-wrap">
+      <button class="vol-btn" onclick="changeVol(0.1)" title="Volume Up">+</button>
+      <div class="vol-bar-track">
+        <div class="vol-bar-fill" id="volBarFill" style="height:70%"></div>
+      </div>
+      <button class="vol-btn" onclick="changeVol(-0.1)" title="Volume Down">−</button>
+    </div>
+    <span class="vol-num" id="volNum">70</span>
+  </div>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hallway"></div>
+
+    <!-- SVG Cassette tape -->
+    <div class="tape-icon" aria-hidden="true">
+      <svg viewBox="0 0 90 55" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="2" y="2" width="86" height="51" rx="4" fill="#0a0800" stroke="#d1b85d" stroke-width="1.5"/>
+        <rect x="8" y="8" width="74" height="30" rx="2" fill="#120f04" stroke="rgba(209,184,93,0.3)" stroke-width="1"/>
+        <circle cx="28" cy="23" r="8" fill="#050300" stroke="#d1b85d" stroke-width="1.5"/>
+        <circle cx="62" cy="23" r="8" fill="#050300" stroke="#d1b85d" stroke-width="1.5"/>
+        <circle cx="28" cy="23" r="3" fill="#d1b85d" opacity="0.6"/>
+        <circle cx="62" cy="23" r="3" fill="#d1b85d" opacity="0.6"/>
+        <path d="M36 23 Q45 18 54 23" stroke="rgba(209,184,93,0.4)" stroke-width="1" fill="none"/>
+        <rect x="35" y="42" width="20" height="5" rx="1" fill="rgba(209,184,93,0.15)" stroke="rgba(209,184,93,0.3)" stroke-width="0.5"/>
+        <rect x="10" y="40" width="18" height="9" rx="1" fill="rgba(209,184,93,0.05)" stroke="rgba(209,184,93,0.2)" stroke-width="0.5"/>
+        <rect x="62" y="40" width="18" height="9" rx="1" fill="rgba(209,184,93,0.05)" stroke="rgba(209,184,93,0.2)" stroke-width="0.5"/>
+      </svg>
+    </div>
+
+    <h1 class="hero-title" data-text="MIMESIS">
+      MIMESIS
+      <span class="line2">THE VHS TAPES</span>
+    </h1>
+
+    <p class="tagline">
+      <span>FIND THE TAPE.</span> &nbsp;·&nbsp; DO NOT LOOK BACK. &nbsp;·&nbsp; <span>GOOD LUCK.</span>
+    </p>
+
+    <div class="warning-badge">
+      ⚠ &nbsp; WARNING: SOME MAY NOT RETURN &nbsp; ⚠
+    </div>
+
+    <div class="cta-group">
+      <a href="#game" class="btn-primary">▶ &nbsp;PLAY TAPE</a>
+      <a href="#features" class="btn-secondary">READ LOG</a>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-item">
+        <span class="stat-num">∞</span>
+        <div class="stat-label">LEVELS DEEP</div>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat-item">
+        <span class="stat-num">1</span>
+        <div class="stat-label">TAPE TO FIND</div>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat-item">
+        <span class="stat-num">0</span>
+        <div class="stat-label">CHANCE OF EXIT</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="section-div"><span class="section-div-label">THREAT ANALYSIS</span></div>
+
+  <!-- FEATURES -->
+  <section class="features" id="features">
+    <div class="feature-card fade-in">
+      <div class="feature-num">01 / ENVIRONMENT</div>
+      <span class="feature-icon">🏚️</span>
+      <div class="feature-title">ENDLESS HALLWAYS</div>
+      <p class="feature-desc">Procedural raycaster engine. Every corridor feels wrong. The yellow wallpaper never ends. You will loop.</p>
+    </div>
+    <div class="feature-card fade-in" style="transition-delay:0.1s">
+      <div class="feature-num">02 / THREAT</div>
+      <span class="feature-icon">👁️</span>
+      <div class="feature-title">IT WATCHES</div>
+      <p class="feature-desc">The entity tracks you. It gets faster. Your camera shakes. The audio distorts. Do not make eye contact. Do not run.</p>
+    </div>
+    <div class="feature-card fade-in" style="transition-delay:0.2s">
+      <div class="feature-num">03 / OBJECTIVE</div>
+      <span class="feature-icon">📼</span>
+      <div class="feature-title">VHS TAPE</div>
+      <p class="feature-desc">One yellow tape. Somewhere in the dark. Find it. Reach the exit. Simple. Impossible. The tape has already been found.</p>
+    </div>
+  </section>
+
+  <div class="section-div"><span class="section-div-label">LIVE FEED</span></div>
+
+  <!-- GAME EMBED -->
+  <section class="game-section" id="game">
+    <div class="game-label">TAPE_01 &nbsp;·&nbsp; PLAYBACK ACTIVE</div>
+
+    <div class="game-wrapper">
+      <div class="vhs-label">VHS-01 ◈ CLASSIFIED FOOTAGE</div>
+      <div class="game-corner gc-tl"></div>
+      <div class="game-corner gc-tr"></div>
+      <div class="game-corner gc-bl"></div>
+      <div class="game-corner gc-br"></div>
+
+      <div id="game-container">
+        <div id="vhs-overlay"></div>
+        <div id="overlay">
+          <h1>FOUND FOOTAGE</h1>
+          <p>LOCATE THE YELLOW VHS TAPE.<br>DO NOT LOOK BACK.</p>
+          <button onclick="startGame()">▶ &nbsp;PLAY TAPE</button>
+        </div>
+        <div class="game-hud-top"><span class="rec-dot"></span>REC &nbsp;<span id="timer">00:00:00</span></div>
+        <div id="msg">SIGNAL LOST</div>
+        <canvas id="gameCanvas" width="800" height="400"></canvas>
+        <div class="game-hud-bottom">
+          <span id="objective">STATUS: SEARCHING FOR TAPE_01</span><br>
+          CAM_01 &nbsp;|&nbsp; 30.0fps &nbsp;|&nbsp; BITRATE: 1.2mbps
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-legend">
+      <div class="ctrl-item"><span class="kbd">W A S D</span> MOVE</div>
+      <div class="ctrl-item"><span class="kbd">↑ ↓ ← →</span> ALSO WORK</div>
+      <div class="ctrl-item"><span class="kbd">📼</span> FIND THE YELLOW TAPE</div>
+      <div class="ctrl-item"><span class="kbd">🚪</span> REACH THE GREEN EXIT</div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="footer-left">
+      HACKATHON BUILD &nbsp;·&nbsp; FOUND FOOTAGE PROJECT<br>
+      ALL FOOTAGE IS REAL &nbsp;·&nbsp; WE ARE NOT RESPONSIBLE
+    </div>
+    <div class="footer-logo">MIMESIS</div>
+    <div class="footer-left" style="text-align:right;">
+      TAPE_01 OF ??? &nbsp;·&nbsp; DO NOT DISTRIBUTE<br>
+      IF YOU FIND THIS TAPE, DESTROY IT
+    </div>
+  </footer>
+
+  <!-- PARTICLES SCRIPT -->
+  <script>
+    const container = document.getElementById('particles');
+    for (let i = 0; i < 25; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      const size = Math.random() * 2 + 1;
+      p.style.cssText = `
+        width:${size}px;height:${size}px;
+        left:${Math.random()*100}%;
+        background:${Math.random()>0.7?'rgba(255,26,26,0.5)':'rgba(209,184,93,0.4)'};
+        animation-duration:${8+Math.random()*12}s;
+        animation-delay:${Math.random()*10}s;
+      `;
+      container.appendChild(p);
+    }
+
+    // Scroll fade in
+    const obs = new IntersectionObserver(entries => {
+      entries.forEach(e => { if(e.isIntersecting) e.target.classList.add('visible'); });
+    }, { threshold: 0.1 });
+    document.querySelectorAll('.fade-in').forEach(el => obs.observe(el));
+  </script>
+
+  <!-- GAME SCRIPT -->
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let audioCtx, humOsc, threatOsc, threatGain, masterGain;
+    let volLevel = 0.7;
+    let isMuted = false;
+
+    function updateVolUI() {
+      const pct = isMuted ? 0 : Math.round(volLevel * 100);
+      document.getElementById('volBarFill').style.height = pct + '%';
+      document.getElementById('volNum').innerText = isMuted ? '—' : Math.round(volLevel * 100);
+      document.getElementById('volMuteBtn').innerText = isMuted ? '🔇' : (volLevel > 0.5 ? '🔊' : volLevel > 0 ? '🔉' : '🔈');
+      document.getElementById('volMuteBtn').classList.toggle('muted', isMuted);
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      if (masterGain) masterGain.gain.setTargetAtTime(isMuted ? 0 : volLevel, audioCtx.currentTime, 0.05);
+      updateVolUI();
+    }
+
+    function changeVol(delta) {
+      volLevel = Math.min(1, Math.max(0, volLevel + delta));
+      isMuted = false;
+      if (masterGain) masterGain.gain.setTargetAtTime(volLevel, audioCtx.currentTime, 0.05);
+      updateVolUI();
+    }
+
+    const worldMap = [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,0,0,0,0,0,1,0,0,0,0,0,0,0,1],
+      [1,0,1,1,1,0,1,0,1,1,1,1,1,0,1],
+      [1,0,1,0,0,0,0,0,0,0,0,0,1,0,1],
+      [1,0,1,0,1,1,1,0,1,0,1,1,1,0,1],
+      [1,0,0,0,1,0,0,0,0,0,1,0,0,0,1],
+      [1,1,1,0,1,0,1,1,1,1,1,0,1,1,1],
+      [1,0,0,0,0,0,0,0,0,0,1,0,0,0,1],
+      [1,0,1,1,1,1,1,0,1,0,1,1,1,0,1],
+      [1,0,0,0,0,0,0,0,1,0,0,0,0,2,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ];
+
+    const TILE_SIZE = 64;
+    const player = { x: 96, y: 96, dir: 0, speed: 2.8, rotSpeed: 0.045, walkPhase: 0, hasTape: false };
+    const monster = { x: 450, y: 350, speed: 1.0, active: false };
+    const tape = { x: 740, y: 96, active: true };
+    const TORCH_RANGE = 450;
+
+    let keys = {};
+    let gameActive = false;
+    let zBuffer = [];
+    let startTime = Date.now();
+
+    window.onkeydown = (e) => keys[e.code] = true;
+    window.onkeyup = (e) => keys[e.code] = false;
+
+    function startGame() {
+      document.getElementById('overlay').style.display = 'none';
+      gameActive = true;
+      setupAudio();
+      loop();
+    }
+
+    function setupAudio() {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+      // Master gain (volume control)
+      masterGain = audioCtx.createGain();
+      masterGain.gain.setValueAtTime(volLevel, audioCtx.currentTime);
+      masterGain.connect(audioCtx.destination);
+
+      humOsc = audioCtx.createOscillator();
+      let humGain = audioCtx.createGain();
+      humOsc.type = 'sawtooth';
+      humOsc.frequency.setValueAtTime(55, audioCtx.currentTime);
+      humGain.gain.setValueAtTime(0.01, audioCtx.currentTime);
+      humOsc.connect(humGain); humGain.connect(masterGain);
+      humOsc.start();
+
+      threatOsc = audioCtx.createOscillator();
+      threatGain = audioCtx.createGain();
+      threatOsc.type = 'triangle';
+      threatGain.gain.setValueAtTime(0, audioCtx.currentTime);
+      threatOsc.connect(threatGain); threatGain.connect(masterGain);
+      threatOsc.start();
+
+      updateVolUI();
+    }
+
+    function isWall(x, y) {
+      return (worldMap[Math.floor(y/TILE_SIZE)][Math.floor(x/TILE_SIZE)] === 1);
+    }
+
+    function update() {
+      if (!gameActive) return;
+      let elapsed = Math.floor((Date.now() - startTime) / 1000);
+      document.getElementById('timer').innerText = `00:00:${elapsed < 10 ? '0'+elapsed : elapsed}`;
+      if (keys['KeyA'] || keys['ArrowLeft']) player.dir -= player.rotSpeed;
+      if (keys['KeyD'] || keys['ArrowRight']) player.dir += player.rotSpeed;
+      let moveStep = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) moveStep = player.speed;
+      if (keys['KeyS'] || keys['ArrowDown']) moveStep = -player.speed;
+      if (moveStep !== 0) {
+        let nx = player.x + Math.cos(player.dir) * moveStep;
+        let ny = player.y + Math.sin(player.dir) * moveStep;
+        if (!isWall(nx, player.y)) player.x = nx;
+        if (!isWall(player.x, ny)) player.y = ny;
+        player.walkPhase += 0.15;
+      }
+      let distToTape = Math.hypot(player.x - tape.x, player.y - tape.y);
+      if (tape.active && distToTape < 30) {
+        tape.active = false;
+        player.hasTape = true;
+        document.getElementById('objective').innerText = "STATUS: FIND EXIT_POINT";
+        document.getElementById('objective').style.color = "#2ecc71";
+      }
+      let dx = player.x - monster.x, dy = player.y - monster.y;
+      let dist = Math.sqrt(dx*dx + dy*dy);
+      if (dist < 400) monster.active = true;
+      if (monster.active) {
+        let vx = (dx/dist) * monster.speed, vy = (dy/dist) * monster.speed;
+        if (!isWall(monster.x + vx, monster.y)) monster.x += vx;
+        if (!isWall(monster.x, monster.y + vy)) monster.y += vy;
+        let vol = Math.max(0, 0.4 - (dist / 500));
+        threatGain.gain.setTargetAtTime(vol, audioCtx.currentTime, 0.1);
+        threatOsc.frequency.setValueAtTime(40 + (vol * 600), audioCtx.currentTime);
+      }
+      if (dist < 28) endGame("SIGNAL LOST", "red");
+      if (player.hasTape && worldMap[Math.floor(player.y/TILE_SIZE)][Math.floor(player.x/TILE_SIZE)] === 2) {
+        endGame("TAPE RETRIEVED", "#2ecc71");
+      }
+    }
+
+    function draw() {
+      let dx = player.x - monster.x, dy = player.y - monster.y;
+      let distToMonster = Math.sqrt(dx*dx + dy*dy);
+      let shake = monster.active ? Math.max(0, 15 - (distToMonster/20)) : 0;
+      let shakeX = (Math.random() - 0.5) * shake;
+      let shakeY = (Math.random() - 0.5) * shake;
+      ctx.fillStyle = "#111100"; ctx.fillRect(0, 0, 800, 200);
+      ctx.fillStyle = "#1a160d"; ctx.fillRect(0, 200, 800, 200);
+      let headBob = Math.sin(player.walkPhase) * 6 + shakeY;
+      zBuffer = [];
+      const numRays = 200, fov = Math.PI / 3;
+      for (let i = 0; i < numRays; i++) {
+        let rayAngle = (player.dir - fov/2) + (i / numRays) * fov;
+        let distance = 0, hit = 0, cosA = Math.cos(rayAngle), sinA = Math.sin(rayAngle);
+        while (distance < TORCH_RANGE) {
+          distance += 2;
+          let tx = Math.floor((player.x + cosA * distance) / TILE_SIZE);
+          let ty = Math.floor((player.y + sinA * distance) / TILE_SIZE);
+          if (worldMap[ty][tx] === 1) { hit = 1; break; }
+          if (worldMap[ty][tx] === 2) { hit = 2; break; }
+        }
+        let realDist = distance * Math.cos(rayAngle - player.dir);
+        zBuffer[i] = realDist;
+        if (distance < TORCH_RANGE) {
+          let wallH = (TILE_SIZE * 420) / realDist;
+          let b = Math.max(0, 210 * (1 - (distance / TORCH_RANGE)));
+          ctx.fillStyle = hit === 1 ? `rgb(${b}, ${b * 0.9}, ${b * 0.5})` : `rgb(0, ${b}, 0)`;
+          ctx.fillRect(i * (800/numRays) + shakeX, (200 + headBob) - wallH/2, 800/numRays + 1, wallH);
+        }
+      }
+      if (tape.active) drawSprite(tape.x, tape.y, "#d1b85d", 0.3);
+      drawMonster(shake);
+      drawMiniMap();
+    }
+
+    function drawSprite(x, y, color, sizeMod) {
+      let dx = x - player.x, dy = y - player.y;
+      let dist = Math.sqrt(dx*dx + dy*dy);
+      if (dist > TORCH_RANGE) return;
+      let angle = Math.atan2(dy, dx) - player.dir;
+      while (angle < -Math.PI) angle += 2 * Math.PI;
+      while (angle > Math.PI) angle -= 2 * Math.PI;
+      if (Math.abs(angle) < Math.PI/2) {
+        let sSize = (TILE_SIZE * 500 * sizeMod) / (dist * Math.cos(angle));
+        let xOff = (angle / (Math.PI/3)) * 800 + 400 - sSize/2;
+        let rIdx = Math.floor((xOff + sSize/2) / (800/200));
+        if (dist < zBuffer[rIdx]) {
+          ctx.fillStyle = color;
+          ctx.shadowBlur = 20; ctx.shadowColor = color;
+          ctx.fillRect(xOff, 200 - sSize/2, sSize, sSize);
+          ctx.shadowBlur = 0;
+        }
+      }
+    }
+
+    function drawMonster(shake) {
+      let dx = monster.x - player.x, dy = monster.y - player.y;
+      let dist = Math.sqrt(dx*dx + dy*dy);
+      if (dist > TORCH_RANGE) return;
+      let angle = Math.atan2(dy, dx) - player.dir;
+      while (angle < -Math.PI) angle += 2 * Math.PI;
+      while (angle > Math.PI) angle -= 2 * Math.PI;
+      if (Math.abs(angle) < Math.PI/2) {
+        let sSize = (TILE_SIZE * 500) / (dist * Math.cos(angle));
+        let xOff = (angle / (Math.PI/3)) * 800 + 400 - sSize/2;
+        let rIdx = Math.floor((xOff + sSize/2) / (800/200));
+        if (dist < zBuffer[rIdx]) {
+          ctx.strokeStyle = "black"; ctx.lineWidth = sSize / 12;
+          ctx.beginPath();
+          ctx.moveTo(xOff + sSize/2 + Math.random()*shake, 200 + sSize/2);
+          ctx.lineTo(xOff + sSize/2 - Math.random()*shake, 200 - sSize/2);
+          ctx.stroke();
+          let eyeB = Math.max(0, 255 * (1 - (dist / TORCH_RANGE)));
+          ctx.fillStyle = `rgb(${eyeB}, 0, 0)`;
+          ctx.shadowBlur = 10; ctx.shadowColor = 'red';
+          ctx.fillRect(xOff + sSize*0.4, 200 - sSize*0.3, sSize*0.06, sSize*0.06);
+          ctx.fillRect(xOff + sSize*0.55, 200 - sSize*0.3, sSize*0.06, sSize*0.06);
+          ctx.shadowBlur = 0;
+        }
+      }
+    }
+
+    function drawMiniMap() {
+      const ms = 0.08, offX = 690, offY = 20;
+      ctx.fillStyle = "rgba(0,0,0,0.85)"; ctx.fillRect(offX, offY, 100, 75);
+      ctx.strokeStyle = "rgba(209,184,93,0.2)"; ctx.strokeRect(offX, offY, 100, 75);
+      for(let r=0; r<worldMap.length; r++) {
+        for(let c=0; c<worldMap[0].length; c++) {
+          if(worldMap[r][c] === 1) { ctx.fillStyle = "#332a10"; ctx.fillRect(offX+c*TILE_SIZE*ms, offY+r*TILE_SIZE*ms, TILE_SIZE*ms-1, TILE_SIZE*ms-1); }
+        }
+      }
+      ctx.fillStyle = "#4488ff"; ctx.fillRect(offX + player.x*ms-2, offY + player.y*ms-2, 4, 4);
+      if(monster.active) { ctx.fillStyle = "#ff3333"; ctx.fillRect(offX + monster.x*ms-2, offY + monster.y*ms-2, 4, 4); }
+      if(tape.active) { ctx.fillStyle = "#d1b85d"; ctx.fillRect(offX + tape.x*ms-2, offY + tape.y*ms-2, 4, 4); }
+    }
+
+    function endGame(txt, col) {
+      gameActive = false;
+      if(col === 'red' && audioCtx) {
+        let noise = audioCtx.createOscillator();
+        let nGain = audioCtx.createGain();
+        noise.type = 'square'; noise.frequency.value = 100;
+        nGain.gain.setTargetAtTime(0.5, audioCtx.currentTime, 0.1);
+        noise.connect(nGain); nGain.connect(masterGain);
+        noise.start(); noise.stop(audioCtx.currentTime + 0.5);
+      }
+      document.getElementById('msg').innerText = txt;
+      document.getElementById('msg').style.color = col;
+      document.getElementById('msg').style.display = 'block';
+      setTimeout(() => location.reload(), 3000);
+    }
+
+    function loop() { update(); draw(); if (gameActive) requestAnimationFrame(loop); }
+  </script>
+
+</body>
+</html>
